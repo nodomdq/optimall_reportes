@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gráfico de Incidentes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        
+        .controls {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .controls select,
+        .controls button {
+            padding: 12px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .controls select {
+            background: white;
+            color: #495057;
+        }
+        
+        .controls select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .controls button {
+            background: #667eea;
+            color: white;
+            border: none;
+        }
+        
+        .controls button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .chart-container {
+            padding: 40px;
+            background: white;
+        }
+        
+        .chart-wrapper {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-box .number {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-box .label {
+            font-size: 12px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Gráfico de Incidentes de Asistencia</h1>
+            <p>Análisis Visual - Período: Enero - Octubre 2025</p>
+        </div>
+        
+        <div class="controls">
+            <select id="chartType">
+                <option value="bar">📊 Gráfico de Barras</option>
+                <option value="horizontalBar">📈 Barras Horizontales</option>
+                <option value="line">📉 Gráfico de Líneas</option>
+            </select>
+            
+            <select id="dataView">
+                <option value="all">Ver Todos (24 empleados)</option>
+                <option value="top10" selected>Top 10</option>
+                <option value="top15">Top 15</option>
+                <option value="top5">Top 5</option>
+            </select>
+            
+            <select id="sortBy">
+                <option value="total" selected>Ordenar por Total</option>
+                <option value="tarde">Ordenar por Tarde</option>
+                <option value="temprano">Ordenar por Llegar tarde y salir temprano</option>
+                <option value="nombre">Ordenar por Nombre</option>
+            </select>
+            
+            <button onclick="window.print()">🖨️ Imprimir Gráfico</button>
+        </div>
+        
+        <div class="chart-container">
+            <div class="stats-grid" id="statsGrid"></div>
+            <div class="chart-wrapper">
+                <canvas id="mainChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script>
+        const empleadosData = [
+            {nombre: "Jonathan Marcos", id: "35410471", tarde: 166, temprano: 14, total: 180},
+            {nombre: "Ivan Isa", id: "44562949", tarde: 145, temprano: 16, total: 161},
+            {nombre: "Dylan Cordero", id: "45399776", tarde: 159, temprano: 2, total: 161},
+            {nombre: "Joaquin Isa", id: "40461902", tarde: 144, temprano: 5, total: 149},
+            {nombre: "Juan Acevedo", id: "41715399", tarde: 133, temprano: 15, total: 148},
+            {nombre: "Mariel Puca", id: "31941734", tarde: 19, temprano: 105, total: 124},
+            {nombre: "Evelyn Rojas", id: "41687622", tarde: 111, temprano: 13, total: 124},
+            {nombre: "Carlos Ignacio Palacios", id: "35433677", tarde: 109, temprano: 10, total: 119},
+            {nombre: "Alejandro Luis Adle", id: "23073966", tarde: 81, temprano: 33, total: 114},
+            {nombre: "Franco Ludvik", id: "46690906", tarde: 73, temprano: 2, total: 75},
+            {nombre: "Maximiliano Damian Rodriguez", id: "36384844", tarde: 59, temprano: 1, total: 60},
+            {nombre: "Federico Lozada", id: "34092849", tarde: 56, temprano: 1, total: 57},
+            {nombre: "Jonathan Marcelo Palacios", id: "37342910", tarde: 49, temprano: 6, total: 55},
+            {nombre: "Diego Martin Plantera", id: "31185601", tarde: 54, temprano: 0, total: 54},
+            {nombre: "Julio Cesar Ruiz", id: "31730235", tarde: 24, temprano: 14, total: 38},
+            {nombre: "Federico Romero", id: "43986007", tarde: 23, temprano: 0, total: 23},
+            {nombre: "Marcos Gauna", id: "44635110", tarde: 21, temprano: 0, total: 21},
+            {nombre: "Hernan Emmanuel Vicente", id: "30908093", tarde: 16, temprano: 0, total: 16},
+            {nombre: "Jeremías Albornoz", id: "36384344", tarde: 7, temprano: 1, total: 8},
+            {nombre: "Gonzalo Villarruel", id: "44335844", tarde: 8, temprano: 0, total: 8},
+            {nombre: "Ignacio Guridi", id: "36216883", tarde: 6, temprano: 0, total: 6},
+            {nombre: "Lucas Ezequiel Martinez", id: "35867392", tarde: 1, temprano: 0, total: 1},
+            {nombre: "Javier Ezequiel Fruto", id: "41429646", tarde: 1, temprano: 0, total: 1},
+            {nombre: "Salvador Tedesco", id: "43017686", tarde: 1, temprano: 0, total: 1}
+        ];
+
+        let chartInstance = null;
+        let currentData = [...empleadosData];
+
+        function updateStats(data) {
+            const totalTarde = data.reduce((sum, emp) => sum + emp.tarde, 0);
+            const totalTemprano = data.reduce((sum, emp) => sum + emp.temprano, 0);
+            const totalIncidentes = data.reduce((sum, emp) => sum + emp.total, 0);
+            const promedio = (totalIncidentes / data.length).toFixed(1);
+
+            const statsGrid = document.getElementById('statsGrid');
+            statsGrid.innerHTML = `
+                <div class="stat-box">
+                    <div class="number">${data.length}</div>
+                    <div class="label">Empleados</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number">${totalIncidentes}</div>
+                    <div class="label">Total Incidentes</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number">${totalTarde}</div>
+                    <div class="label">Tarde</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number">${totalTemprano}</div>
+                    <div class="label">Llegar tarde y salir temprano</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number">${promedio}</div>
+                    <div class="label">Promedio por Empleado</div>
+                </div>
+            `;
+        }
+
+        function sortData() {
+            const sortBy = document.getElementById('sortBy').value;
+            
+            if (sortBy === 'nombre') {
+                currentData.sort((a, b) => a.nombre.localeCompare(b.nombre));
+            } else if (sortBy === 'total') {
+                currentData.sort((a, b) => b.total - a.total);
+            } else if (sortBy === 'tarde') {
+                currentData.sort((a, b) => b.tarde - a.tarde);
+            } else if (sortBy === 'temprano') {
+                currentData.sort((a, b) => b.temprano - a.temprano);
+            }
+        }
+
+        function filterData() {
+            const dataView = document.getElementById('dataView').value;
+            currentData = [...empleadosData];
+            
+            sortData();
+            
+            if (dataView === 'top5') {
+                currentData = currentData.slice(0, 5);
+            } else if (dataView === 'top10') {
+                currentData = currentData.slice(0, 10);
+            } else if (dataView === 'top15') {
+                currentData = currentData.slice(0, 15);
+            }
+            
+            return currentData;
+        }
+
+        function createChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            const chartType = document.getElementById('chartType').value;
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            const data = filterData();
+            updateStats(data);
+            
+            const isHorizontal = chartType === 'horizontalBar';
+            const actualType = chartType === 'horizontalBar' ? 'bar' : chartType;
+            
+            chartInstance = new Chart(ctx, {
+                type: actualType,
+                data: {
+                    labels: data.map(emp => emp.nombre),
+                    datasets: [
+                        {
+                            label: 'Tarde',
+                            data: data.map(emp => emp.tarde),
+                            backgroundColor: 'rgba(255, 193, 7, 0.8)',
+                            borderColor: 'rgba(255, 193, 7, 1)',
+                            borderWidth: 2,
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Llegar tarde y salir temprano',
+                            data: data.map(emp => emp.temprano),
+                            backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                            borderColor: 'rgba(220, 53, 69, 1)',
+                            borderWidth: 2,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: isHorizontal ? 'y' : 'x',
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    aspectRatio: isHorizontal ? 1 : 2,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                },
+                                padding: 20,
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: 'Incidentes de Asistencia por Empleado',
+                            font: {
+                                size: 18,
+                                weight: 'bold'
+                            },
+                            padding: 25,
+                            color: '#667eea'
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 15,
+                            titleFont: {
+                                size: 14,
+                                weight: 'bold'
+                            },
+                            bodyFont: {
+                                size: 13
+                            },
+                            callbacks: {
+                                footer: function(context) {
+                                    const index = context[0].dataIndex;
+                                    const emp = data[index];
+                                    return '\nTotal: ' + emp.total + ' incidentes\nID: ' + emp.id;
+                                },
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y + ' incidentes';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: false,
+                            ticks: {
+                                font: {
+                                    size: 11
+                                },
+                                maxRotation: isHorizontal ? 0 : 45,
+                                minRotation: isHorizontal ? 0 : 45
+                            },
+                            grid: {
+                                display: !isHorizontal
+                            }
+                        },
+                        y: {
+                            stacked: false,
+                            beginAtZero: true,
+                            ticks: {
+                                font: {
+                                    size: 12
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: isHorizontal ? 'Empleados' : 'Cantidad de Incidentes',
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                display: isHorizontal
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.getElementById('chartType').addEventListener('change', createChart);
+        document.getElementById('dataView').addEventListener('change', createChart);
+        document.getElementById('sortBy').addEventListener('change', createChart);
+
+        // Inicializar
+        createChart();
+    </script>
+</body>
+</html>
